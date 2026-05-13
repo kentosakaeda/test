@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>トランプゲーム</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    background: #1a5c2e;
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .screen {
+    display: none;
+    width: 100%;
+    max-width: 700px;
+    padding: 24px 16px;
+    text-align: center;
+  }
+  .screen.active { display: block; }
+
+  h1 { font-size: 2rem; margin-bottom: 8px; text-shadow: 1px 1px 3px #000a; }
+  h2 { font-size: 1.4rem; margin-bottom: 16px; }
+  h3 { font-size: 1.1rem; margin-bottom: 8px; color: #c8f0c8; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-block;
+    padding: 12px 28px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform .1s, opacity .15s;
+  }
+  .btn:active { transform: scale(.96); }
+  .btn-primary { background: #f5a623; color: #222; }
+  .btn-secondary { background: #555; color: #fff; }
+  .btn-big { padding: 16px 40px; font-size: 1.1rem; margin-top: 12px; }
+
+  /* ── Setup ── */
+  .setup-section { margin: 20px 0; }
+  .player-count-btns button {
+    margin: 4px;
+    padding: 10px 20px;
+    border: 2px solid #888;
+    background: #2a7040;
+    color: #fff;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .player-count-btns button.selected { background: #f5a623; border-color: #f5a623; color: #222; }
+
+  .player-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #2a7040;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 8px 0;
+  }
+  .player-row span { font-size: 1rem; font-weight: bold; }
+  .toggle-group button {
+    padding: 6px 14px;
+    border: 2px solid #888;
+    background: #1a5c2e;
+    color: #ccc;
+    font-size: .9rem;
+    cursor: pointer;
+    border-radius: 4px;
+    margin-left: 4px;
+  }
+  .toggle-group button.selected { background: #f5a623; border-color: #f5a623; color: #222; font-weight: bold; }
+
+  /* ── Cover screen ── */
+  #cover-screen { background: #111; border-radius: 16px; padding: 60px 20px; }
+  #cover-screen h2 { font-size: 1.6rem; }
+  #cover-screen p { color: #aaa; margin: 12px 0 24px; }
+
+  /* ── Play screen ── */
+  .round-info {
+    font-size: .95rem;
+    color: #c8f0c8;
+    margin-bottom: 4px;
+  }
+  .pot-info {
+    font-size: .85rem;
+    color: #ffd080;
+    min-height: 1.2em;
+    margin-bottom: 12px;
+  }
+  .turn-label {
+    font-size: 1.1rem;
+    font-weight: bold;
+    margin-bottom: 12px;
+    color: #ffe082;
+  }
+
+  /* ── Card UI ── */
+  .hand-area {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 12px 0;
+    min-height: 90px;
+  }
+  .card {
+    width: 54px;
+    height: 80px;
+    border-radius: 8px;
+    background: #fff;
+    color: #222;
+    font-size: 1.4rem;
+    font-weight: bold;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: 2px solid #ccc;
+    user-select: none;
+    transition: transform .15s, box-shadow .15s;
+    position: relative;
+  }
+  .card:hover { transform: translateY(-8px); box-shadow: 0 8px 16px #0007; }
+  .card.card-1 { color: #c0392b; }
+  .card.card-13 { color: #8e44ad; }
+  .card .card-label { font-size: .6rem; color: #888; margin-top: 2px; }
+
+  /* ── Play area ── */
+  .play-area {
+    background: #154d24;
+    border-radius: 12px;
+    padding: 16px;
+    margin: 12px 0;
+    min-height: 110px;
+  }
+  .play-area h3 { color: #a8d5a8; margin-bottom: 8px; font-size: .9rem; }
+  .played-cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+  .played-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .played-slot .player-name { font-size: .75rem; color: #c8f0c8; }
+  .card-back {
+    width: 54px;
+    height: 80px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #1a3a8a, #0d1f4d);
+    border: 2px solid #4a6aaa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+  }
+
+  /* ── Score bar ── */
+  .score-bar {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  .score-chip {
+    background: #2a7040;
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: .85rem;
+  }
+  .score-chip.you { border: 2px solid #f5a623; }
+
+  /* ── Round result ── */
+  #result-screen .result-cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    margin: 16px 0;
+  }
+  .result-slot { text-align: center; }
+  .result-slot .result-name { font-size: .8rem; color: #c8f0c8; margin-bottom: 4px; }
+  .result-slot .card { cursor: default; }
+  .result-slot .card:hover { transform: none; }
+  .winner-label {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #f5a623;
+    margin: 12px 0 4px;
+  }
+  .won-cards-label { font-size: .85rem; color: #c8f0c8; margin-bottom: 16px; }
+
+  /* ── Final result ── */
+  .final-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+  }
+  .final-table th, .final-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #2a7040;
+    text-align: center;
+  }
+  .final-table th { color: #c8f0c8; font-size: .85rem; }
+  .final-table tr.winner-row { background: #2d5a1a; }
+  .rank-1 { color: #f5a623; font-weight: bold; font-size: 1.1rem; }
+  .champion-msg { font-size: 1.6rem; color: #f5a623; margin: 8px 0 4px; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════
+     SETUP SCREEN
+════════════════════════════════════ -->
+<div id="setup-screen" class="screen active">
+  <h1>🃏 トランプゲーム</h1>
+  <p style="color:#a8d5a8;margin-bottom:20px;">1〜13のカードで勝負！多く集めた人の勝ち</p>
+
+  <div class="setup-section">
+    <h3>プレイヤー人数</h3>
+    <div class="player-count-btns" id="count-btns">
+      <button onclick="setPlayerCount(2)">2人</button>
+      <button onclick="setPlayerCount(3)">3人</button>
+      <button onclick="setPlayerCount(4)">4人</button>
+    </div>
+  </div>
+
+  <div class="setup-section" id="player-config"></div>
+
+  <button class="btn btn-primary btn-big" onclick="startGame()">ゲーム開始</button>
+</div>
+
+<!-- ════════════════════════════════════
+     COVER SCREEN
+════════════════════════════════════ -->
+<div id="cover-screen" class="screen">
+  <h2 id="cover-title"></h2>
+  <p id="cover-sub">他の人は画面を見ないでください</p>
+  <button class="btn btn-primary btn-big" id="cover-btn" onclick="revealTurn()">カードを見る</button>
+</div>
+
+<!-- ════════════════════════════════════
+     PLAY SCREEN
+════════════════════════════════════ -->
+<div id="play-screen" class="screen">
+  <div class="round-info" id="round-info"></div>
+  <div class="pot-info" id="pot-info"></div>
+  <div class="score-bar" id="score-bar"></div>
+
+  <div class="play-area">
+    <h3>場に出たカード</h3>
+    <div class="played-cards" id="played-cards"></div>
+  </div>
+
+  <div class="turn-label" id="turn-label"></div>
+  <div class="hand-area" id="hand-area"></div>
+</div>
+
+<!-- ════════════════════════════════════
+     ROUND RESULT SCREEN
+════════════════════════════════════ -->
+<div id="result-screen" class="screen">
+  <h2 id="result-round-title"></h2>
+  <div class="result-cards" id="result-cards"></div>
+  <div class="winner-label" id="result-winner"></div>
+  <div class="won-cards-label" id="result-won"></div>
+  <button class="btn btn-primary btn-big" onclick="nextRound()">次のラウンドへ</button>
+</div>
+
+<!-- ════════════════════════════════════
+     FINAL RESULT SCREEN
+════════════════════════════════════ -->
+<div id="final-screen" class="screen">
+  <h1>ゲーム終了！</h1>
+  <div class="champion-msg" id="champion-msg"></div>
+  <table class="final-table" id="final-table"></table>
+  <button class="btn btn-secondary btn-big" onclick="backToSetup()">もう一度</button>
+</div>
+
+<script>
+// ════════════════════════════════════
+//  State
+// ════════════════════════════════════
+const TOTAL_ROUNDS = 13;
+
+const game = {
+  players: [],
+  round: 1,
+  pot: [],
+  playedCards: [],   // [{playerIndex, card}]
+  currentPlayerIndex: 0,
+};
+
+// ════════════════════════════════════
+//  Setup
+// ════════════════════════════════════
+let playerCount = 2;
+let playerTypes = ['human', 'cpu']; // default
+
+function setPlayerCount(n) {
+  playerCount = n;
+  document.querySelectorAll('#count-btns button').forEach((b, i) => {
+    b.classList.toggle('selected', i + 2 === n);
+  });
+  // Grow or shrink playerTypes array
+  while (playerTypes.length < n) playerTypes.push('cpu');
+  playerTypes = playerTypes.slice(0, n);
+  renderPlayerConfig();
+}
+
+function renderPlayerConfig() {
+  const el = document.getElementById('player-config');
+  el.innerHTML = '<h3>プレイヤー設定</h3>';
+  for (let i = 0; i < playerCount; i++) {
+    el.innerHTML += `
+      <div class="player-row">
+        <span>プレイヤー ${i + 1}</span>
+        <div class="toggle-group">
+          <button id="h-${i}" class="${playerTypes[i]==='human'?'selected':''}" onclick="setType(${i},'human')">人間</button>
+          <button id="c-${i}" class="${playerTypes[i]==='cpu'?'selected':''}" onclick="setType(${i},'cpu')">CPU</button>
+        </div>
+      </div>`;
+  }
+}
+
+function setType(i, type) {
+  playerTypes[i] = type;
+  document.getElementById(`h-${i}`).classList.toggle('selected', type === 'human');
+  document.getElementById(`c-${i}`).classList.toggle('selected', type === 'cpu');
+}
+
+function startGame() {
+  game.players = [];
+  for (let i = 0; i < playerCount; i++) {
+    game.players.push({
+      name: `プレイヤー ${i + 1}`,
+      isCPU: playerTypes[i] === 'cpu',
+      hand: Array.from({length: 13}, (_, k) => k + 1),
+      collected: [],
+    });
+  }
+  game.round = 1;
+  game.pot = [];
+  game.playedCards = [];
+  game.currentPlayerIndex = 0;
+  beginRound();
+}
+
+// ════════════════════════════════════
+//  Game flow
+// ════════════════════════════════════
+function beginRound() {
+  game.playedCards = [];
+  game.currentPlayerIndex = 0;
+  advanceTurn();
+}
+
+function advanceTurn() {
+  // Skip players who already played (shouldn't happen, but guard)
+  while (
+    game.currentPlayerIndex < game.players.length &&
+    game.playedCards.find(p => p.playerIndex === game.currentPlayerIndex)
+  ) {
+    game.currentPlayerIndex++;
+  }
+
+  if (game.currentPlayerIndex >= game.players.length) {
+    showRoundResult();
+    return;
+  }
+
+  const player = game.players[game.currentPlayerIndex];
+
+  if (player.isCPU) {
+    // CPU picks a random card
+    const card = cpuPickCard(player);
+    recordPlay(game.currentPlayerIndex, card);
+    game.currentPlayerIndex++;
+    advanceTurn();
+  } else {
+    // Show cover if not the very first human turn in the round
+    const humansBefore = game.players
+      .slice(0, game.currentPlayerIndex)
+      .some(p => !p.isCPU);
+
+    if (humansBefore) {
+      showCover(player);
+    } else {
+      showPlayScreen(player);
+    }
+  }
+}
+
+function showCover(player) {
+  document.getElementById('cover-title').textContent = `${player.name}のターン`;
+  showScreen('cover-screen');
+}
+
+function revealTurn() {
+  const player = game.players[game.currentPlayerIndex];
+  showPlayScreen(player);
+}
+
+function showPlayScreen(player) {
+  updateRoundInfo();
+  updateScoreBar();
+  renderPlayedSlots();
+  renderHand(player);
+  document.getElementById('turn-label').textContent = `${player.name}：カードを1枚選んでください`;
+  showScreen('play-screen');
+}
+
+function cpuPickCard(player) {
+  const idx = Math.floor(Math.random() * player.hand.length);
+  return player.hand[idx];
+}
+
+function recordPlay(playerIndex, card) {
+  const player = game.players[playerIndex];
+  player.hand = player.hand.filter(c => c !== card);
+  game.playedCards.push({ playerIndex, card });
+}
+
+function selectCard(card) {
+  recordPlay(game.currentPlayerIndex, card);
+  game.currentPlayerIndex++;
+  advanceTurn();
+}
+
+// ════════════════════════════════════
+//  Strength & resolution
+// ════════════════════════════════════
+function getStrength(n) {
+  return n === 1 ? 14 : n;
+}
+
+function resolveRound() {
+  const maxStr = Math.max(...game.playedCards.map(p => getStrength(p.card)));
+  const winners = game.playedCards.filter(p => getStrength(p.card) === maxStr);
+  const allCards = game.playedCards.map(p => p.card).concat(game.pot);
+
+  if (winners.length > 1) {
+    // Tie: add to pot
+    game.pot = allCards;
+    return { winners: [], cards: allCards, tie: true };
+  }
+
+  const winnerIndex = winners[0].playerIndex;
+  game.players[winnerIndex].collected.push(...allCards);
+  game.pot = [];
+  return { winners: [winnerIndex], cards: allCards, tie: false };
+}
+
+// ════════════════════════════════════
+//  Round result
+// ════════════════════════════════════
+function showRoundResult() {
+  const outcome = resolveRound();
+
+  document.getElementById('result-round-title').textContent = `ラウンド ${game.round} 結果`;
+
+  const cardsEl = document.getElementById('result-cards');
+  cardsEl.innerHTML = '';
+  game.playedCards.forEach(({ playerIndex, card }) => {
+    const player = game.players[playerIndex];
+    const isWinner = outcome.winners.includes(playerIndex);
+    cardsEl.innerHTML += `
+      <div class="result-slot">
+        <div class="result-name">${player.name}</div>
+        ${cardHTML(card, isWinner)}
+      </div>`;
+  });
+
+  const winnerEl = document.getElementById('result-winner');
+  const wonEl = document.getElementById('result-won');
+  if (outcome.tie) {
+    winnerEl.textContent = '引き分け！';
+    wonEl.textContent = `${outcome.cards.length}枚がポットへ（次のラウンド勝者がもらえます）`;
+  } else {
+    const winner = game.players[outcome.winners[0]];
+    winnerEl.textContent = `${winner.name} の勝ち！`;
+    wonEl.textContent = `${outcome.cards.length}枚 獲得`;
+  }
+
+  showScreen('result-screen');
+}
+
+function nextRound() {
+  if (game.round >= TOTAL_ROUNDS) {
+    showFinalResult();
+    return;
+  }
+  game.round++;
+  beginRound();
+}
+
+// ════════════════════════════════════
+//  Final result
+// ════════════════════════════════════
+function showFinalResult() {
+  // Sort by collected count descending
+  const sorted = game.players
+    .map((p, i) => ({ name: p.name, count: p.collected.length, index: i }))
+    .sort((a, b) => b.count - a.count);
+
+  const topCount = sorted[0].count;
+  const champions = sorted.filter(p => p.count === topCount);
+
+  const championMsg = document.getElementById('champion-msg');
+  if (champions.length === 1) {
+    championMsg.textContent = `🏆 ${champions[0].name} の勝利！`;
+  } else {
+    championMsg.textContent = `🏆 引き分け（${champions.map(p => p.name).join('・')}）`;
+  }
+
+  const table = document.getElementById('final-table');
+  table.innerHTML = `
+    <thead>
+      <tr><th>順位</th><th>名前</th><th>獲得カード枚数</th></tr>
+    </thead>
+    <tbody>
+      ${sorted.map((p, i) => {
+        const rank = i + 1;
+        const isWinner = p.count === topCount;
+        return `<tr class="${isWinner ? 'winner-row' : ''}">
+          <td class="${rank === 1 ? 'rank-1' : ''}">${rank}位</td>
+          <td>${p.name}</td>
+          <td>${p.count}枚</td>
+        </tr>`;
+      }).join('')}
+    </tbody>`;
+
+  showScreen('final-screen');
+}
+
+function backToSetup() {
+  showScreen('setup-screen');
+}
+
+// ════════════════════════════════════
+//  Rendering helpers
+// ════════════════════════════════════
+function cardHTML(n, highlight = false) {
+  const label = n === 1 ? 'A' : n === 13 ? 'K' : '';
+  const cls = n === 1 ? 'card-1' : n === 13 ? 'card-13' : '';
+  const border = highlight ? 'border:3px solid #f5a623;' : '';
+  return `<div class="card ${cls}" style="${border}">
+    ${n}
+    ${label ? `<span class="card-label">${label}</span>` : ''}
+  </div>`;
+}
+
+function renderHand(player) {
+  const el = document.getElementById('hand-area');
+  el.innerHTML = '';
+  player.hand.sort((a, b) => a - b).forEach(card => {
+    const div = document.createElement('div');
+    const label = card === 1 ? 'A' : card === 13 ? 'K' : '';
+    div.className = `card ${card === 1 ? 'card-1' : card === 13 ? 'card-13' : ''}`;
+    div.innerHTML = `${card}${label ? `<span class="card-label">${label}</span>` : ''}`;
+    div.onclick = () => selectCard(card);
+    el.appendChild(div);
+  });
+}
+
+function renderPlayedSlots() {
+  const el = document.getElementById('played-cards');
+  el.innerHTML = '';
+  game.players.forEach((player, i) => {
+    const played = game.playedCards.find(p => p.playerIndex === i);
+    el.innerHTML += `
+      <div class="played-slot">
+        <span class="player-name">${player.name}</span>
+        ${played ? cardHTML(played.card) : '<div class="card-back">🂠</div>'}
+      </div>`;
+  });
+}
+
+function updateRoundInfo() {
+  document.getElementById('round-info').textContent =
+    `ラウンド ${game.round} / ${TOTAL_ROUNDS}`;
+}
+
+function updateScoreBar() {
+  const el = document.getElementById('score-bar');
+  el.innerHTML = game.players.map((p, i) =>
+    `<span class="score-chip${!p.isCPU ? ' you' : ''}">
+      ${p.name}：${p.collected.length}枚
+    </span>`
+  ).join('');
+
+  const potEl = document.getElementById('pot-info');
+  potEl.textContent = game.pot.length > 0
+    ? `ポット: ${game.pot.length}枚 (${game.pot.join(', ')})`
+    : '';
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ════════════════════════════════════
+//  Init
+// ════════════════════════════════════
+setPlayerCount(2);
+</script>
+</body>
+</html>
